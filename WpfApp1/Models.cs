@@ -14,6 +14,11 @@ public class Option
         Text = text;
         Value = value;
     }
+
+    public override string ToString()
+    {
+        return Text;
+    }
 }
 
 public enum FieldType { Text, Multiline, Integer, Decimal, Combo, Password }
