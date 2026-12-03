@@ -18,6 +18,11 @@ public class ReportDef
         Sql = sql;
         Roles = roles;
     }
+
+    public override string ToString()
+    {
+        return Title;
+    }
 }
 
 public static class Reports

@@ -5,43 +5,41 @@ namespace CyberClubManager;
 
 public partial class MainWindow : Window
 {
+    private readonly Stack<(TabItem Tab, string Search)> history = new();
+
     public MainWindow()
     {
         InitializeComponent();
         UserText.Text = CurrentUser.FullName;
         RoleText.Text = CurrentUser.RoleTitle;
-        ThemeButton.Content = ThemeManager.IsDark ? "Светлая тема" : "Тёмная тема";
 
         if (!CurrentUser.IsUser)
         {
-            AddTab("Главная", new DashboardPage());
+            AddTab("Главная", "home", new DashboardPage());
         }
         if (CurrentUser.IsAdmin)
         {
-            AddTab("Пользователи", new CrudPage(PageConfigs.Users()));
+            AddTab("Пользователи", "users", new CrudPage(PageConfigs.Users()));
         }
-        AddTab("Компьютеры", new CrudPage(PageConfigs.Computers(CurrentUser.IsAdmin)));
-        AddTab("Тарифы", new CrudPage(PageConfigs.Tariffs(CurrentUser.IsAdmin)));
-        AddTab("Товары", new CrudPage(PageConfigs.Products(!CurrentUser.IsUser)));
-        AddTab(CurrentUser.IsUser ? "Мои заказы" : "Заказы", new CrudPage(PageConfigs.Orders()));
-        AddTab(CurrentUser.IsUser ? "Мои сеансы" : "Сеансы", new CrudPage(PageConfigs.Sessions()));
+        AddTab("Компьютеры", "computers", new CrudPage(PageConfigs.Computers(CurrentUser.IsAdmin)));
+        AddTab("Тарифы", "tariffs", new CrudPage(PageConfigs.Tariffs(CurrentUser.IsAdmin)));
+        AddTab("Товары", "products", new CrudPage(PageConfigs.Products(!CurrentUser.IsUser)));
+        AddTab(CurrentUser.IsUser ? "Мои заказы" : "Заказы", "orders", new CrudPage(PageConfigs.Orders()));
+        AddTab(CurrentUser.IsUser ? "Мои сеансы" : "Сеансы", "sessions", new CrudPage(PageConfigs.Sessions()));
         if (CurrentUser.IsAdmin)
         {
-            AddTab("Журнал действий", new CrudPage(PageConfigs.AuditLog()));
+            AddTab("Журнал действий", "audit", new CrudPage(PageConfigs.AuditLog()));
         }
         if (!CurrentUser.IsUser)
         {
-            AddTab("Отчёты", new ReportsPage());
+            AddTab("Отчёты", "reports", new ReportsPage());
         }
-        AddTab("Личный кабинет", new ProfilePage());
+        AddTab("Личный кабинет", "profile", new ProfilePage());
     }
 
-    private void Theme_Click(object sender, RoutedEventArgs e)
+    private void AddTab(string header, string key, UserControl content)
     {
-        ThemeManager.Apply(!ThemeManager.IsDark);
-        ThemeManager.Save();
-        new MainWindow().Show();
-        Close();
+        Tabs.Items.Add(new TabItem { Header = header, Tag = key, Content = content });
     }
 
     public void RefreshHeader()
@@ -49,15 +47,49 @@ public partial class MainWindow : Window
         UserText.Text = CurrentUser.FullName;
     }
 
-    private void AddTab(string header, UserControl content)
+    public void NavigateTo(string key, string search)
     {
-        Tabs.Items.Add(new TabItem { Header = header, Content = content });
+        TabItem? target = Tabs.Items.OfType<TabItem>().FirstOrDefault(t => (string?)t.Tag == key);
+        if (target == null)
+        {
+            return;
+        }
+        if (Tabs.SelectedItem is TabItem current)
+        {
+            string currentSearch = current.Content is CrudPage currentPage ? currentPage.SearchText : "";
+            history.Push((current, currentSearch));
+        }
+        Tabs.SelectedItem = target;
+        if (target.Content is CrudPage page)
+        {
+            page.ShowSearch(search, true);
+        }
+        UpdateBackButton();
     }
 
-    private void ChangePassword_Click(object sender, RoutedEventArgs e)
+    public void GoBack()
     {
-        ChangePasswordWindow window = new ChangePasswordWindow { Owner = this };
-        window.ShowDialog();
+        if (history.Count == 0)
+        {
+            return;
+        }
+        var previous = history.Pop();
+        Tabs.SelectedItem = previous.Tab;
+        if (previous.Tab.Content is CrudPage page)
+        {
+            page.ShowSearch(previous.Search, false);
+        }
+        UpdateBackButton();
+    }
+
+    private void UpdateBackButton()
+    {
+        BackButton.Visibility = history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        GoBack();
     }
 
     private void Logout_Click(object sender, RoutedEventArgs e)

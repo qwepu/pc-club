@@ -36,6 +36,23 @@ public partial class CrudPage : UserControl
         }
     }
 
+    public string SearchText => SearchBox.Text.Trim();
+
+    public void ShowSearch(string text, bool select)
+    {
+        SearchBox.Text = text;
+        foreach (ComboBox box in filterBoxes)
+        {
+            box.SelectedIndex = 0;
+        }
+        Load();
+        if (select && Table.Items.Count > 0)
+        {
+            Table.SelectedIndex = 0;
+            Table.ScrollIntoView(Table.SelectedItem);
+        }
+    }
+
     public int RequireSelectedId()
     {
         int? id = SelectedId;

@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using Npgsql;
 
 namespace CyberClubManager;
@@ -50,8 +51,22 @@ public static class ErrorHelper
 
 public static class GridHelper
 {
+    private static readonly Dictionary<string, string> Links = new()
+    {
+        ["Компьютер"] = "computers",
+        ["Тариф"] = "tariffs",
+        ["Товар"] = "products",
+        ["Клиент"] = "users",
+        ["Кто"] = "users"
+    };
+
     public static void Format(DataGridAutoGeneratingColumnEventArgs e)
     {
+        if (Links.TryGetValue(e.PropertyName, out string? tab) && Navigator.IsAvailable(tab))
+        {
+            MakeLink(e, tab);
+            return;
+        }
         if (e.Column is DataGridTextColumn column && column.Binding is Binding binding)
         {
             if (e.PropertyType == typeof(DateTime))
@@ -61,6 +76,38 @@ public static class GridHelper
             else if (e.PropertyType == typeof(decimal))
             {
                 binding.StringFormat = "N2";
+            }
+        }
+    }
+
+    private static void MakeLink(DataGridAutoGeneratingColumnEventArgs e, string tab)
+    {
+        FrameworkElementFactory text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding(e.PropertyName));
+        text.SetValue(TextBlock.TextDecorationsProperty, TextDecorations.Underline);
+        text.SetValue(FrameworkElement.CursorProperty, Cursors.Hand);
+        text.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        text.SetValue(FrameworkElement.TagProperty, tab);
+        text.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+        text.AddHandler(UIElement.MouseLeftButtonUpEvent, new MouseButtonEventHandler(LinkClick));
+
+        e.Column = new DataGridTemplateColumn
+        {
+            Header = e.Column.Header,
+            SortMemberPath = e.PropertyName,
+            CellTemplate = new DataTemplate { VisualTree = text }
+        };
+    }
+
+    private static void LinkClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is TextBlock block && block.Tag is string tab)
+        {
+            string value = block.Text.Trim();
+            if (value != "" && value != "—")
+            {
+                Navigator.Open(tab, value);
+                e.Handled = true;
             }
         }
     }
